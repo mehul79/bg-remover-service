@@ -1,40 +1,39 @@
-# Background remover API
+# Background remover
 
-Node + TypeScript, CPU only. Uses the [ormbg](https://huggingface.co/onnx-community/ormbg-ONNX) model (Apache-2.0).
+Removes the background from photos on a normal CPU, no GPU needed. Upload an image, get back a transparent PNG at the same size.
+
+| Folder | What's in it |
+|---|---|
+| [`bg_service/`](bg_service/README.md) | Node + TypeScript API, using the [ormbg](https://huggingface.co/onnx-community/ormbg-ONNX) model |
+| `frontend/` | Small React + Vite page to try it and see how long each photo takes |
+
+## Run it
+
+Needs Node 22.18 or newer. Use two terminals, both starting from the repo root.
+
+API on http://localhost:3001 (the model is a 176 MB one-time download):
 
 ```bash
+cd bg_service
 npm install
-npm run model   # downloads the 176 MB model into models/
-npm start       # http://localhost:3001
+npm run model
+npm start
 ```
 
-Needs Node 22.18 or newer, which runs `.ts` files directly. Also: `npm run dev`, `npm test`, `npm run typecheck`.
+Test page on http://localhost:5173:
 
-## API
-
-`POST /remove-bg` takes the raw image file as the request body and returns a transparent PNG at the same size.
-
-```ts
-const res = await fetch("http://localhost:3001/remove-bg", { method: "POST", body: file });
-if (!res.ok) throw new Error(await res.text());
-const url = URL.createObjectURL(await res.blob());
+```bash
+cd frontend
+npm install
+npm run dev
 ```
 
-- Formats: JPG, PNG, WebP, AVIF, GIF (first frame), TIFF. iPhone HEIC is not supported.
-- Limits: 10 MB and 50 megapixels.
-- Errors: 400 unreadable image, 413 file too large, 500 processing failed.
+To point the test page at an API somewhere else, set `VITE_API_URL`, and set `FRONTEND_URL` on the API to the page's address.
 
-`GET /health` returns `ok`.
+## What to expect
 
-## Settings (environment variables)
+On an 8-core laptop, about 2 seconds per photo up to 1200 px. Memory peaked at about 1.5 GB, so use a server with at least 2 GB.
 
-| Name | Default | |
-|---|---|---|
-| `PORT` | `3001` | |
-| `FRONTEND_URL` | `http://localhost:5173` | The one site allowed to call this from a browser |
+It works best on photos of people. Large, spread-out groups can cut out badly, and iPhone HEIC photos aren't supported.
 
-## Before going live
-
-There is no login or rate limit: anyone who finds the URL can use up your CPU. Images are processed one at a time, so simultaneous requests wait in line.
-
-Measured on an 8-core laptop: about 2.2 s per photo up to 1200 px, and 4 s for a 48-megapixel photo (which returned a 39 MB PNG). Memory peaked at about 1.5 GB, so use a server with at least 2 GB.
+The API has no login or rate limit, so add those before putting it online. API details and settings are in the [API README](bg_service/README.md).
